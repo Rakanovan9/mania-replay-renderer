@@ -24,13 +24,8 @@ pub fn skin_path(name: &str) -> Result<PathBuf> {
     if name.contains(['/', '\\', ':']) {
         bail!("skin not found");
     }
-    let root = skins_folder();
-    let folder = root.join(name);
-    let inside = matches!((folder.canonicalize(), root.canonicalize()), (Ok(f), Ok(r)) if f.parent() == Some(&r));
-    if name.is_empty() || !inside || !winpath::on_disk(folder.join("skin.ini")).is_file() {
-        bail!("skin not found");
-    }
-    Ok(folder)
+    let listed = list_skins().into_iter().find(|n| n == name);
+    Ok(skins_folder().join(listed.context("skin not found")?))
 }
 
 pub struct SkinIni {

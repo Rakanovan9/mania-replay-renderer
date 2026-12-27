@@ -123,6 +123,16 @@ impl Map {
     }
 }
 
+/// A line of `[HitObjects]`: x, start and a long note's end. None for one a day or more away: a broken map.
+pub fn parse_note(line: &str) -> Option<(f64, i64, Option<i64>)> {
+    let f: Vec<&str> = line.split(',').collect();
+    let num = |i: usize| f.get(i).and_then(|s| s.split(':').next()).and_then(|s| s.trim().parse::<f64>().ok());
+    let (x, t, kind) = (num(0)?, num(2)?, num(3)?);
+    let end = if kind as u32 & 128 != 0 { num(5) } else { None };
+    let near = |t: f64| t.abs() < 86_400_000.0;
+    (near(t) && end.map_or(true, near)).then_some((x, t as i64, end.map(|e| e as i64)))
+}
+
 pub fn parse_map(text: &str) -> Map {
     let mut map = Map::default();
     let mut section = "";
@@ -152,12 +162,7 @@ pub fn parse_map(text: &str) -> Map {
                 }
             }
             "[HitObjects]" => {
-                let f: Vec<&str> = line.split(',').collect();
-                let num = |i: usize| f.get(i).and_then(|s| s.split(':').next()).and_then(|s| s.trim().parse::<f64>().ok());
-                if let (Some(x), Some(t), Some(kind)) = (num(0), num(2), num(3)) {
-                    let end = if kind as u32 & 128 != 0 { num(5).map(|e| e as i64) } else { None };
-                    objects.push((x, t as i64, end));
-                }
+                objects.extend(parse_note(line));
             }
             _ => {}
         }
@@ -590,8 +595,9 @@ pub fn played(map: &Map, frames: &[(i64, u32)], mods: i32) -> Vec<Vec<Played>> {
         match e.kind {
             Kind::Judge(j) => p.judged = Some((e.t, j)),
             Kind::Break | Kind::Head(5) => p.broken = p.broken.or(Some(e.t)),
-            Kind::Error(_) => p.pressed = p.pressed.or(Some(e.t)),
-            Kind::Tick | Kind::Head(_) => {}
+            // a missed start is never a press: its error is the end's
+            Kind::Error(_) if p.broken.is_none() => p.pressed = p.pressed.or(Some(e.t)),
+            Kind::Error(_) | Kind::Tick | Kind::Head(_) => {}
         }
     }
     out
@@ -946,6 +952,15 @@ mod tests {
         assert_eq!((got[0][0].pressed, got[0][0].judged), (Some(1010), Some((1010, 0))));
         assert_eq!((got[0][1].pressed, got[0][1].broken, got[0][1].judged), (Some(2005), Some(2400), Some((3000, 5))));
         assert_eq!(played(&m, &[], MOD_MIRROR)[1].len(), 2);
+        // start missed, end hit: never pressed
+        let late = &played(&map(&[&[(1000, Some(2000))]]), &[(1500, 1), (2000, 0)], MOD_V2)[0][0];
+        assert_eq!((late.pressed, late.broken), (None, Some(1103)));
+    }
+
+    #[test]
+    fn notes_days_away_are_left_out() {
+        let m = parse_map("[Difficulty]\nCircleSize:4\n[HitObjects]\n64,192,1000,1,0\n64,192,9e18,1,0\n64,192,2000,128,0,9e18:0\n64,192,3000,128,0,4000:0");
+        assert_eq!(m.cols[0], [(1000, None), (3000, Some(4000))]);
     }
 
     #[test]

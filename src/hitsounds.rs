@@ -3,7 +3,7 @@
 
 use anyhow::{Context, Result};
 use crate::replay_input::{decode_frames, ReplayHeader};
-use crate::replay_sim::{key_order, parse_map, played, rate, Moment};
+use crate::replay_sim::{key_order, parse_map, parse_note, played, rate, Moment};
 use crate::skin::skins_folder;
 use crate::winpath::{on_disk, stays_inside};
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -91,14 +91,14 @@ fn parse(text: &str) -> MapSounds {
                 }
             }
             "[HitObjects]" => {
-                if let (Some(x), Some(time), Some(kind)) = (num(0), num(2), num(3)) {
+                if let (Some((x, time, _)), Some(kind)) = (parse_note(line), num(3)) {
                     // normalSet:additionSet:index:volume:filename, for a long note after its end time
                     let skip = usize::from(kind as u32 & 128 != 0);
                     let s: Vec<&str> = f.get(5).map_or(Vec::new(), |s| s.split(':').skip(skip).collect());
                     let n = |i: usize| s.get(i).and_then(|v| v.trim().parse::<f64>().ok()).unwrap_or(0.0);
                     let c = ((x * keys as f64 / 512.0) as i64).clamp(0, keys as i64 - 1);
                     map.cols[c as usize].push(NoteSound {
-                        time: time as i64,
+                        time,
                         bits: num(4).unwrap_or(0.0) as u32,
                         normal: n(0) as usize,
                         addition: n(1) as usize,

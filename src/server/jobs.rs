@@ -148,15 +148,16 @@ fn run(job: JobRef, args: Vec<String>, save: Option<Save>) {
     }
     let good = child.wait().is_ok_and(|s| s.success());
     let mut j = job.lock().unwrap();
-    if let Some(s) = save.as_ref().filter(|_| !good || j.state == "cancelled") {
-        remove_soon(&s.part);
-    }
-    if j.state == "cancelled" {
+    if !good || j.state == "cancelled" {
+        if j.state != "cancelled" {
+            let why = if j.said.is_empty() { "the renderer stopped without a reason".into() } else { j.said.trim_start_matches(ERROR).to_string() };
+            j.fail(why);
+        }
+        drop(j); // removing can wait a while, and the page asks for the job meanwhile
+        if let Some(s) = save {
+            remove_soon(&s.part);
+        }
         return;
-    }
-    if !good {
-        let why = if j.said.is_empty() { "the renderer stopped without a reason".into() } else { j.said.trim_start_matches(ERROR).to_string() };
-        return j.fail(why);
     }
     match save.map(|s| s.keep()).transpose() {
         Ok(name) => {

@@ -457,12 +457,6 @@ pub fn run(o: &Options) -> Result<()> {
     let Judged { map, mut moments, .. } = judge_replay(&header, &osu_file, o.setup.as_ref().is_some_and(|s| s.stats))?;
     let frames = decode_frames(&header.data)?;
     let rate = rate(header.mods);
-    // ends on osu!'s own numbers, like the ranking screen, when they are for the whole map
-    if let Some(m) = moments.last_mut().filter(|_| header.counts.iter().sum::<i64>() == map.hits(header.mods) as i64) {
-        m.score = header.score as f64;
-        m.accuracy = accuracy(&header.counts, header.mods);
-        m.counts = header.counts;
-    }
     let times = || map.cols.iter().flatten().map(|n| (n.0, n.1.unwrap_or(n.0)));
     let (Some(first), Some(last)) = (times().map(|n| n.0).min(), times().map(|n| n.1).max()) else { bail!("the map has no notes") };
     let (first, last) = (first as f64, last as f64);
@@ -515,6 +509,13 @@ pub fn run(o: &Options) -> Result<()> {
     let k = h as f64 / H as f64;
     let bg = backdrop(picture.as_deref(), w, h, o.background, set.map_or(0.0, |s| s.background_blur));
     let (mut play, right) = Gameplay::new(bg, &o.skin, &header, &map, &moments, look, stage, o.combo, o.fps)?;
+    // ends on osu!'s own numbers, like the ranking screen, when they are for the whole map;
+    // only now: `Gameplay` finds each hit's judgement from the difference between two moments
+    if let Some(m) = moments.last_mut().filter(|_| header.counts.iter().sum::<i64>() == map.hits(header.mods) as i64) {
+        m.score = header.score as f64;
+        m.accuracy = accuracy(&header.counts, header.mods);
+        m.counts = header.counts;
+    }
     play.ending.fade_out(fade, FADE_MS * rate);
 
     // the rolling numbers start a little early, so a part of the video starts with settled ones
