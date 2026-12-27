@@ -1,107 +1,128 @@
 # Mania Replay Renderer
 
-Mania Replay Renderer turns an osu!mania replay into a gameplay video, using any skin you have installed.
-It draws the video itself from the replay file, so there is nothing to record and osu! doesn't have to be open.
+Renders osu!mania replays (`.osr`) to gameplay videos (`.mp4`) with any installed skin. No screen recording; osu! does not need to be running.
 
-![A frame of a finished video](pictures/video.png)
+![Frame of a rendered video](pictures/video.png)
 
-**[Download for Windows or Linux](../../releases/latest)**
+**Download:** [latest release](../../releases/latest)
 
-## How it works
+## Requirements
 
-A replay file doesn't contain any video. It only stores which keys were pressed and when. The program turns that back into gameplay:
+| | Windows | Linux |
+|---|---|---|
+| System | 64-bit | 64-bit (x86_64), glibc 2.35 or newer (Ubuntu 22.04, Debian 12) |
+| osu! | osu!stable | osu!stable through Wine |
+| ffmpeg | Included | Installed separately |
+| Browser | Any modern browser | Any modern browser |
 
-1. **It finds your osu! folder** and reads your list of maps, your replays and your skins.
-2. **It replays the key presses on the map** and works out every hit (MAX, 300, 200, 100, 50 or miss) with osu!'s timing rules.
-   The score, accuracy, combo and pp come from that.
-3. **It draws every frame** with your skin: notes, keys, numbers, health bar and the result screen.
-4. **It adds the song** and, if you want, the hitsounds, and saves everything as an `.mp4`.
+The beatmap of the replay must be in the osu! Songs folder.
 
-Because the frames are drawn and not recorded, lag can't cause stutter in the video.
-
-## What you need
-
-- osu! (the normal version, called "stable"). osu!lazer doesn't work.
-- The map of the replay, in your osu! songs.
-- Windows, or a 64-bit Linux PC where osu! runs through Wine.
-
-## Install and start
+## Installation
 
 ### Windows
 
-1. Download `Mania-Replay-Renderer-Windows.zip` and unzip the whole folder.
-2. Double-click **Mania Replay Renderer**.
-   Windows may warn you because the program isn't signed. To run it, click **More info**, then **Run anyway**.
+1. Download `Mania-Replay-Renderer-Windows.zip`.
+2. Extract the whole folder.
+3. Run `Mania Replay Renderer.exe`.
+
+The program is not signed. If Windows SmartScreen blocks it: **More info** → **Run anyway**.
 
 ### Linux
 
 1. Install ffmpeg:
-   - Ubuntu, Debian, Mint: `sudo apt install ffmpeg`
-   - Arch, Manjaro: `sudo pacman -S ffmpeg`
-   - Fedora: `sudo dnf install ffmpeg-free`
-2. Download `Mania-Replay-Renderer-Linux.tar.gz` and unpack it.
-3. Open a terminal in the folder and run `./mania-replay-renderer`.
 
-It is built for systems from 2022 or newer, such as Ubuntu 22.04 and Debian 12.
+   | Distribution | Command |
+   |---|---|
+   | Ubuntu, Debian, Mint | `sudo apt install ffmpeg` |
+   | Arch, Manjaro | `sudo pacman -S ffmpeg` |
+   | Fedora | `sudo dnf install ffmpeg-free` |
 
-## Make a video
+2. Download and extract `Mania-Replay-Renderer-Linux.tar.gz`.
+3. Run `./mania-replay-renderer` in a terminal.
 
-A text window opens, and then a page in your browser. The page is the program; keep the text window open while you use it.
+## Usage
 
-1. **Choose a map**, then one of its replays. To use a replay from someone else, click **Add a replay file**.
-2. **Choose the look:** a skin and one of the two modes below.
-3. **Look at a moment** to see a picture of how the video will look.
-4. Click **Make video**. The finished video is in the `videos` folder next to the program.
+The program opens a console window and a local page in the browser. The console window must stay open while the program is in use.
 
-If the program can't find osu!, the page asks for its folder. That is the folder with `osu!.exe` in it.
+1. Select a map and a replay. **Add a replay file** loads an `.osr` from elsewhere.
+2. Select a skin and a mode (**Original** or **Setup**).
+3. Check the preview with **Look at a moment**.
+4. Click **Make video**.
 
-![The program's page](pictures/page.png)
+Videos are saved in the `videos` folder next to the program.
+
+The osu! folder is detected automatically. If detection fails, the page asks for the folder that contains `osu!.exe`.
+
+![Main page](pictures/page.png)
 
 ## Settings
 
-| Setting | What it does |
+### Modes
+
+| Mode | Description |
 |---|---|
-| **Original** | Shows the play as the player sees it in osu!: their scroll speed and the skin's own layout. |
-| **Setup** | Centres the lanes and gives every skin the same clean layout. The settings below work in this mode. |
-| Note speed, hit position, note size | The same numbers as in osu! and `skin.ini`. |
-| Fix receptors | Moves the keys to where the notes are hit, for skins where they don't line up. |
-| Background and lanes | Brightness and blur of the map's picture, and how dark the lanes are. |
-| Score, health bar, combo, hit-error bar | Each can be shown or hidden. |
-| Motion blur | Smears moving notes slightly, so they look smoother. |
-| Live stats | Shows the hit counts, pp and UR (how even your timing is; lower is better). |
-| Key presses per second | Shows how fast the player is pressing. |
+| Original | Scroll speed of the replay and layout of the skin, as in osu!. |
+| Setup | Centred lanes and the same layout for every skin. Adjustable with the settings below. |
 
-![The settings of Setup](pictures/settings.png)
+### Setup mode
 
-In both modes you can also choose:
+| Setting | Description |
+|---|---|
+| Note speed | Scroll speed, same scale as osu! (1 to 40). |
+| Hit position | Height of the judgement line, same scale as `skin.ini` (240 to 480). |
+| Note size | Column width, same scale as `skin.ini`. |
+| Fix receptors | Aligns the skin's keys with the judgement line. |
+| Lane cover | Shows the skin's `mania-stage-bottom` image. |
+| Side pictures | Shows the skin's images left and right of the lanes. |
+| Hit-error bar | Shows how early or late each hit was. |
+| Score and accuracy, health bar, combo and hit results | Shown or hidden individually. |
+| Live stats | Hit counts, pp and unstable rate (UR). |
+| Key presses per second | Number of key presses in the last second (KPS). |
+| Background brightness, background blur | Appearance of the beatmap background. |
+| Lane darkness | Opacity of the lanes over the background. |
+| Motion blur | Blur on moving notes. |
 
-- the whole play or only a part of it
-- the result screen at the end, on or off
-- 1080p, 1440p or 4K, at 60 or 120 frames a second
-- the volume of the song, the hitsounds and the miss sound
+![Setup mode settings](pictures/settings.png)
 
-## Questions
+### Output
 
-**Does it change anything in my osu! folder?**
-No, it only reads from it.
+| Setting | Options |
+|---|---|
+| Length | Whole play or a selected part |
+| Result screen | On or off |
+| Resolution | 1080p, 1440p, 4K |
+| Frame rate | 60 or 120 fps |
+| Volume | Song, hitsounds and miss sound, set separately |
 
-**Does it upload my replays?**
-No. Everything happens on your computer. The page in your browser is only reachable from your own PC.
+## How it works
 
-**Which replays don't work?**
-Replays from osu!lazer, replays with ScoreV2 or Random, and normal osu! maps played in mania mode.
+1. The beatmap list, replays and skins are read from the osu! folder.
+2. The key presses stored in the replay are matched to the notes of the beatmap with the osu!stable ScoreV1 hit windows. This gives the judgement of every note, and from those the score, accuracy, combo and pp.
+3. Each frame is drawn from the skin's images at the selected resolution and frame rate.
+4. ffmpeg encodes the frames as H.264 and adds the song and hitsounds.
 
-**How do I remove it?**
-Delete its folder. Move the videos you want to keep out of the `videos` folder first.
+## Limitations
 
-**Something is wrong. Where can I tell you?**
-Open an [issue](../../issues) and say which system, map and skin you used.
+- osu!lazer replays are not supported.
+- ScoreV2 and Random replays are not supported.
+- Converted osu!standard beatmaps are not supported.
+- The Linux version has been tested on Ubuntu 22.04 with a test folder, not with a real osu! installation in Wine.
 
-## Licences
+## Files and privacy
 
-Mania Replay Renderer is free to use. Its source code is not published.
+- The osu! folder is only read, never modified.
+- Replays and videos are not uploaded. The page is served on `127.0.0.1` and is not reachable from other devices.
+- Temporary files are stored in the `cache` folder next to the program.
+- To uninstall, delete the program folder. This also deletes the `videos` folder.
 
-The Windows download includes [FFmpeg](https://ffmpeg.org), a separate program under the GPL v3. Its licence and where to get its source are in the
-`ffmpeg licence` folder. The licences of the other libraries are in each download.
+## Bug reports
 
-This is a fan project. It is not made or endorsed by osu! or ppy.
+Reports go in [Issues](../../issues), with the operating system, beatmap and skin.
+
+## License
+
+Mania Replay Renderer is free to use. The source code is not published.
+
+The Windows download includes [FFmpeg](https://ffmpeg.org) (GPL v3); its license and source information are in the `ffmpeg licence` folder. Licenses of the other libraries are included in each download.
+
+Not affiliated with or endorsed by osu! or ppy Pty Ltd.
