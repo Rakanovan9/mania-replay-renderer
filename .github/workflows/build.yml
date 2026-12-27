@@ -1,0 +1,55 @@
+name: Build
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    # an old system on purpose: the program also runs on every newer one
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg fonts-noto-cjk python3-pil
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: linux-${{ hashFiles('Cargo.lock') }}
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - name: Pack
+        run: |
+          out="out/Mania Replay Renderer"
+          mkdir -p "$out/licences"
+          cp target/release/mania-replay-renderer "$out"
+          cp packaging/linux.txt "$out/READ ME.txt"
+          cp LICENSE "$out/LICENSE.txt"
+          cp fonts/OFL.txt "$out/licences/Barlow font.txt"
+          python3 tools/licences.py x86_64-unknown-linux-gnu "$out/licences/Rust libraries.txt"
+          tar czf out/Mania-Replay-Renderer-Linux.tar.gz -C out "Mania Replay Renderer"
+      - name: Try it
+        run: |
+          mkdir try work && tar xzf out/Mania-Replay-Renderer-Linux.tar.gz -C try
+          python3 tools/linux_check.py "try/Mania Replay Renderer" work
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux
+          retention-days: 7
+          path: |
+            out/*.tar.gz
+            work/preview.png
+            work/video.mp4
+            work/window.txt
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: choco install ffmpeg -y --no-progress
+      - run: cargo test --locked

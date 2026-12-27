@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mania Replay Renderer</title>
+<link rel="icon" href="data:,">
+<style>
+  body { margin: 0; background: #101018; color: #ececf2; font: 14px/1.45 "Bahnschrift", "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 560px; margin: 60px auto; padding: 22px; background: #191924; border: 1px solid #2e2e3e; border-radius: 12px; }
+  h1 { font-size: 18px; margin: 0 0 10px; }
+  p, label { color: #9a9aae; }
+  input { font: inherit; width: 100%; box-sizing: border-box; margin: 6px 0 12px; padding: 8px 10px; background: #101018;
+          color: #ececf2; border: 1px solid #2e2e3e; border-radius: 7px; }
+  button { font: inherit; font-weight: 600; padding: 8px 14px; background: #8b7bff; color: #fff; border: 0; border-radius: 8px; cursor: pointer; }
+  #msg { color: #ffb3bc; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Where is osu!?</h1>
+  <p>This program needs normal osu!, not osu!lazer, and couldn't find it. Type or paste the folder that has osu!.exe in it.
+     To copy it: right-click your osu! shortcut, choose "Open file location", then click the address bar.
+     On Linux it is inside your Wine folder.</p>
+  <form id="form">
+    <label for="folder">osu! folder</label>
+    <input type="text" id="folder" autocomplete="off" required>
+    <button>Use this folder</button>
+  </form>
+  <p id="msg" role="status"></p>
+</main>
+<script>
+document.getElementById("form").onsubmit = async e => {
+  e.preventDefault();
+  const msg = document.getElementById("msg");
+  msg.textContent = "Checking…";
+  try {
+    const r = await fetch("/api/osu", {method: "POST", headers: {"Content-Type": "application/json"},
+                                       body: JSON.stringify({folder: document.getElementById("folder").value})});
+    if (r.ok) return location.reload();
+    msg.textContent = (await r.json()).error;
+  } catch { msg.textContent = "The program isn't running any more. Start it again."; }
+};
+</script>
+</body>
+</html>

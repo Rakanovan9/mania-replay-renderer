@@ -1,0 +1,17 @@
+Mania Replay Renderer
+
+Renders osu!mania replays to gameplay videos.
+Requirements: 64-bit Windows and osu!stable (osu!lazer is not supported).
+
+1. Extract the whole folder. The program does not work from inside the zip.
+2. Run "Mania Replay Renderer". A console window and a page in the browser open.
+   If SmartScreen blocks the program: "More info", then "Run anyway".
+3. On the page: select a map, a replay and a skin, then click "Make video".
+4. Videos are saved in the "videos" folder next to the program.
+
+The console window must stay open while the program is in use. Closing it quits the program.
+
+Source code: https://github.com/Rakanovan9/mania-replay-renderer (GPL v3, "LICENSE.txt").
+
+ffmpeg.exe is by the FFmpeg project (GPL v3). License and source: "ffmpeg licence" folder.
+Licenses of the included libraries and font: "licences" folder.

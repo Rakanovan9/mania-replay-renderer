@@ -1,0 +1,8 @@
+/target/
+/dist/
+/packaging/ffmpeg/
+__pycache__/
+
+# made by the program next to itself
+/cache/
+/videos/

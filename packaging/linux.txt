@@ -1,0 +1,19 @@
+Mania Replay Renderer
+
+Renders osu!mania replays to gameplay videos.
+Requirements: 64-bit Linux (x86_64), osu!stable through Wine (osu!lazer is not supported), ffmpeg.
+
+1. Install ffmpeg:
+     Ubuntu, Debian, Mint:  sudo apt install ffmpeg
+     Arch, Manjaro:         sudo pacman -S ffmpeg
+     Fedora:                sudo dnf install ffmpeg-free
+2. Extract the folder to a writable place, such as the home folder.
+3. Run ./mania-replay-renderer in a terminal. A page opens in the browser.
+4. If the page asks for the osu! folder: the folder that contains osu!.exe.
+5. On the page: select a map, a replay and a skin, then click "Make video".
+6. Videos are saved in the "videos" folder next to the program.
+
+The terminal must stay open while the program is in use. Ctrl+C quits the program.
+
+Source code: https://github.com/Rakanovan9/mania-replay-renderer (GPL v3, "LICENSE.txt").
+Licenses of the included libraries and font: "licences" folder.

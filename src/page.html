@@ -1,0 +1,812 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mania Replay Renderer</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #101018; --panel: #191924; --panel2: #21212e; --line: #2e2e3e; --text: #ececf2; --dim: #9a9aae;
+    --ok: #3ccf7e; --warn: #f0b429; --bad: #ff5c6c; --accent: #8b7bff; color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Bahnschrift", "Segoe UI", system-ui, sans-serif; font-stretch: 87.5%; }
+  header { display: flex; align-items: center; height: 56px; padding: 0 24px; background: var(--panel); border-bottom: 1px solid var(--line); gap: 24px; position: sticky; top: 0; z-index: 5; }
+  header .sub { color: var(--dim); flex: 1; }
+  #undoBox { position: relative; display: flex; gap: 4px; flex: none; }
+  #undoBox button { width: 32px; height: 32px; padding: 7px; border: 0; background: none; }
+  #undoBox button:hover:not(:disabled) { background: var(--panel2); }
+  #undoBox svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  #toast { position: absolute; right: 0; top: 46px; padding: 8px 12px; border-radius: 8px; background: var(--panel2); white-space: nowrap; pointer-events: none; }
+  #toast:empty { display: none; }
+  main { padding: 20px 26px 60px; max-width: 1100px; margin: 0 auto; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--dim); margin: 0 0 10px; font-weight: 600; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+  .off { opacity: .45; pointer-events: none; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--panel2); color: var(--text); padding: 8px 14px;
+           border-radius: 8px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: #4a4a62; background: #2a2a3a; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:hover:not(:disabled) { background: #9a8cff; }
+  button.danger { border-color: #5a2a33; color: #ff9aa5; }
+  input[type=text], input[type=number], select { font: inherit; background: var(--bg); color: var(--text); border: 1px solid var(--line);
+           border-radius: 7px; padding: 7px 9px; width: 100%; }
+  input[type=text]:focus, input[type=number]:focus { outline: none; border-color: var(--accent); }
+  input[type=range] { accent-color: var(--accent); min-width: 180px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  label { display: block; font-size: 12px; color: var(--dim); margin: 10px 0 4px; }
+  .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1; }
+  .hint { color: var(--dim); font-size: 12px; }
+  .msg { padding: 9px 12px; border-radius: 8px; margin-top: 10px; display: none; }
+  .msg.show { display: block; }
+  .msg.ok { background: #14301f; color: #9ff0c0; } .msg.err { background: #3a1820; color: #ffb3bc; }
+  .msg.warn { background: #3a2f12; color: #ffe08a; }
+  .empty { color: var(--dim); padding: 12px; text-align: center; }
+  .maps { display: grid; gap: 8px; max-height: 440px; overflow: auto; margin: 10px -3px 0; padding: 3px; }
+  .map { padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; display: flex; justify-content: space-between; gap: 10px;
+         width: 100%; text-align: left; }
+  button.map { background: transparent; }
+  button.map.sel, button.map.sel:hover { border-color: var(--accent); background: #1f1d33; }
+  .map span span { display: block; overflow-wrap: anywhere; }
+  .map .t { font-weight: 600; } .map .v { color: var(--dim); font-size: 12px; }
+  .map[aria-expanded="true"] { border-color: #4a4a62; background: var(--panel2); }
+  .plays { display: grid; gap: 4px; padding-left: 18px; }
+  .plays .map { padding: 7px 12px; align-items: center; }
+  .right { text-align: right; white-space: nowrap; }
+  #picked { display: flex; gap: 12px; align-items: center; padding: 12px; border: 1px solid var(--accent); border-radius: 9px; background: #1f1d33; }
+  #picked[hidden] { display: none; }
+  #picked b { display: block; overflow-wrap: anywhere; }
+  .step { border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-top: 12px; }
+  .step:first-of-type { margin-top: 0; }
+  .stepTitle { font-weight: 600; margin-bottom: 10px; }
+  .skinRow { display: flex; gap: 12px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); }
+  .skinRow img, .skinRow .noPic { width: 72px; height: 72px; border-radius: 4px; background: #000; flex: none; }
+  #skinPic { display: flex; }
+  .skinRow .nm { font-weight: 600; overflow-wrap: anywhere; }
+  .makeAs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+  .makeAs label { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 12px; border: 1px solid var(--line); background: var(--bg);
+                  border-radius: 9px; cursor: pointer; color: var(--text); font-size: 13px; }
+  .makeAs label:has(:checked) { border-color: var(--accent); background: #1f1d33; }
+  .makeAs input { accent-color: var(--accent); margin: 2px 0 0; }
+  .makeAs small { display: block; color: var(--dim); font-size: 12px; margin-top: 2px; }
+  #more { margin-top: 12px; }
+  #more summary { cursor: pointer; padding: 6px 2px; color: var(--dim); }
+  #more summary b { color: var(--text); }
+  #setup { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 4px; }
+  #numbers { grid-column: 1 / -1; }
+  .fields { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+  .fields label { margin-top: 0; }
+  #numbers input { width: 140px; }
+  .fields .hint { padding-bottom: 9px; }
+  .setting { display: flex; gap: 12px; align-items: center; margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px;
+             background: var(--bg); color: var(--text); font-size: 14px; }
+  label.setting { cursor: pointer; }
+  .setting label { margin: 0; color: inherit; font-size: inherit; }
+  .setting small { display: block; color: var(--dim); font-size: 12px; margin-top: 2px; }
+  .setting.wide { grid-column: 1 / -1; }
+  .setting input[type=range] { flex: none; width: calc(50% - 74px); } /* starts under the right column's text */
+  .setting output { min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
+  .switch { position: relative; width: 46px; height: 26px; flex: none; }
+  .switch input { opacity: 0; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .switch span { position: absolute; inset: 0; background: var(--line); border-radius: 13px; transition: background .2s; pointer-events: none; }
+  .switch span::before { content: ""; position: absolute; width: 20px; height: 20px; left: 3px; top: 3px; border-radius: 50%;
+                         background: #fff; transition: transform .2s; }
+  .switch input:checked + span { background: var(--accent); }
+  .switch input:checked + span::before { transform: translateX(20px); }
+  .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .time { min-width: 80px; font-variant-numeric: tabular-nums; text-align: center; }
+  #partBox, #partBox + .setting { margin-top: 12px; }
+  .cut { position: relative; height: 72px; border-radius: 8px; background: var(--bg); touch-action: none; user-select: none; cursor: pointer; }
+  .cut canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 8px; }
+  .cut .dimL, .cut .dimR { position: absolute; top: 0; bottom: 0; background: rgba(8, 8, 14, .62); pointer-events: none; }
+  .cut .dimL { left: 0; border-radius: 8px 0 0 8px; } .cut .dimR { right: 0; border-radius: 0 8px 8px 0; }
+  .cut .sel { position: absolute; top: 0; bottom: 0; border-top: 2px solid var(--accent); border-bottom: 2px solid var(--accent);
+              cursor: grab; }
+  .cut .sel:active { cursor: grabbing; }
+  .cut .handle { position: absolute; top: -4px; bottom: -4px; width: 14px; margin-left: -7px; cursor: ew-resize; z-index: 2; }
+  .cut .handle span { position: absolute; left: 4px; right: 4px; top: 0; bottom: 0; border-radius: 4px; background: var(--accent);
+                      box-shadow: 0 0 0 2px var(--bg); }
+  .cut .handle span::after { content: ""; position: absolute; left: 2px; right: 2px; top: 50%; height: 14px; margin-top: -7px;
+                             border-left: 1px solid rgba(255,255,255,.7); border-right: 1px solid rgba(255,255,255,.7); }
+  .cut .handle:hover span { background: #a99dff; }
+  .cut .playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; opacity: .8; pointer-events: none; }
+  .ticks { position: relative; height: 24px; font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .ticks span { position: absolute; transform: translateX(-50%); top: 6px; white-space: nowrap; }
+  .ticks span:first-child { transform: none; } .ticks span:last-child { transform: translateX(-100%); }
+  input.mmss { width: 110px; font-variant-numeric: tabular-nums; }
+  input.bad, input.bad:focus { border-color: var(--bad); }
+  #partBox .fields { margin-top: 8px; }
+  #partInfo { align-self: center; padding-top: 18px; }
+  #height, #fps { width: 220px; }
+  #shot { position: relative; aspect-ratio: 16 / 9; border-radius: 8px; border: 1px solid var(--line); background: #000; overflow: hidden;
+          margin: 10px auto 0; max-width: 760px; display: grid; place-items: center; }
+  #previewImg { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity .2s; }
+  #previewImg.old { opacity: .35; }
+  #shot span { position: relative; padding: 5px 12px; border-radius: 7px; background: rgba(16,16,24,.85); }
+  #shot span:empty { display: none; }
+  button.big { font-size: 16px; padding: 12px 26px; }
+  .job { margin-top: 14px; padding: 14px; border-radius: 10px; background: var(--bg); }
+  .job b.ok { color: #9ff0c0; } .job b.bad { color: var(--bad); }
+  .progress { height: 12px; background: var(--panel2); border-radius: 6px; overflow: hidden; margin-top: 8px; }
+  .progress div { height: 100%; width: 0; background: var(--accent); transition: width .4s; }
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 22px; max-width: 460px; }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  dialog h3 { margin: 0 0 10px; }
+  dialog .bar { margin-top: 18px; justify-content: flex-end; }
+  #skinDlg { max-width: 932px; width: 94vw; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-top: 12px; max-height: 58vh;
+           overflow: auto; padding: 2px; }
+  .tile { padding: 8px; display: flex; flex-direction: column; gap: 8px; text-align: left; min-width: 0; }
+  .tile img, .tile .noPic { width: 100%; aspect-ratio: 1; border-radius: 4px; background: #000; display: block; }
+  .tile span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile[aria-selected="true"], .tile[aria-selected="true"]:hover { border: 2px solid var(--accent); padding: 7px; font-weight: 600; }
+  @media (max-width: 700px) { header .sub { visibility: hidden; height: 0; } .makeAs, #setup { grid-template-columns: 1fr; } .map { flex-wrap: wrap; } .setting.wide { flex-wrap: wrap; } .setting input[type=range] { width: calc(100% - 60px); } }
+</style>
+</head>
+<body>
+<header><h1 style="font-size:18px;margin:0">Mania Replay Renderer</h1>
+  <span class="sub">osu!mania replays to gameplay videos</span>
+  <span id="undoBox"><button id="undo" aria-label="Undo" title="Undo (Ctrl+Z)" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3 2.500 6.500 6 10M3 6.500h6.500a3.500 3.500 0 0 1 0 7H6"/></svg></button>
+    <button id="redo" aria-label="Redo" title="Redo (Ctrl+X)" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3l3.500 3.500L10 10M13 6.500H6.500a3.500 3.500 0 0 0 0 7H10"/></svg></button>
+    <span id="toast" role="status"></span></span></header>
+<main>
+  <section>
+    <h2>1 · Choose a map</h2>
+    <div id="picked" hidden><div class="grow"><b id="pickedMap"></b><span class="hint" id="pickedPlay"></span></div>
+      <button id="pickOther">Choose another</button></div>
+    <div id="picker">
+      <div class="bar"><input type="text" id="find" class="grow" style="width:auto" autocomplete="off" placeholder="Search for a map or player" aria-label="Search for a map or player">
+        <button id="addReplay">Add a replay file…</button></div>
+      <div class="maps" id="maps"></div>
+      <div class="hint" id="moreMaps" style="margin-top:8px"></div>
+    </div>
+    <div class="msg" id="mapMsg" role="status"></div>
+  </section>
+
+  <section id="secSkin">
+    <h2>2 · Choose the look</h2>
+    <div class="skinRow"><span id="skinPic"><div class="noPic"></div></span><div class="grow"><div class="hint">Skin</div><div class="nm" id="skinName">Choose a replay first</div></div>
+      <button id="skinBtn">Change skin</button></div>
+    <div>
+      <div class="makeAs" role="radiogroup" aria-label="How should it look?">
+        <label><input type="radio" name="mode" value="original"><span><b>Original</b><small>Just like the player sees it in osu!.</small></span></label>
+        <label><input type="radio" name="mode" value="setup" checked><span><b>Setup</b><small>Clean and centred, the same for every skin.</small></span></label>
+      </div>
+      <details id="more"><summary>Settings: <b id="moreText"></b></summary><div id="setup">
+        <div id="numbers" class="fields">
+          <div><label for="noteSpeed">Note speed</label><input type="number" id="noteSpeed" data-k="note_speed" min="1" max="40"></div>
+          <div><label for="hit">Hit position</label><input type="number" id="hit" data-k="hit_position" min="240" max="480"></div>
+          <div><label for="note">Note size</label><input type="number" id="note" data-k="note_size" min="10" max="200"></div>
+          <span class="hint grow">Same numbers as in osu! and skin.ini. The lanes are always centred.</span>
+          <button id="toDefault">Back to default</button>
+        </div>
+        <label class="setting"><span class="grow"><b>Fix receptors</b><small>In some skins they aren't where the notes are hit, or are stretched. This moves them there.</small></span>
+          <span class="switch"><input type="checkbox" data-k="line_up"><span></span></span></label>
+        <label class="setting"><span class="grow"><b>Lane cover</b><small>The skin's cover over the lanes (mania-stage-bottom), fitted to their width.</small></span>
+          <span class="switch"><input type="checkbox" data-k="lane_cover"><span></span></span></label>
+        <label class="setting"><span class="grow"><b>Hit-error bar</b><small>The small bar at the bottom: how early or late each hit was.</small></span>
+          <span class="switch"><input type="checkbox" data-k="error_bar"><span></span></span></label>
+        <label class="setting"><span class="grow"><b>Side pictures</b><small>The skin's pictures left and right of the lanes.</small></span>
+          <span class="switch"><input type="checkbox" data-k="side_pictures"><span></span></span></label>
+        <label class="setting"><span class="grow"><b>Score and accuracy</b><small>The numbers in the top right corner.</small></span>
+          <span class="switch"><input type="checkbox" data-k="score"><span></span></span></label>
+        <label class="setting"><span class="grow"><b>Health bar</b><small>The bar on the right side of the lanes.</small></span>
+          <span class="switch"><input type="checkbox" data-k="health"><span></span></span></label>
+        <label class="setting"><span class="grow"><b>Combo and hit results</b><small>The number in the middle, and Perfect, Great, Miss under it.</small></span>
+          <span class="switch"><input type="checkbox" data-k="combo"><span></span></span></label>
+        <label class="setting"><span class="grow"><b>Live stats</b><small>Hit counts, pp and UR, left of the lanes.</small></span>
+          <span class="switch"><input type="checkbox" data-k="stats"><span></span></span></label>
+        <label class="setting"><span class="grow"><b>Key presses per second</b><small>The KPS number, left of the lanes.</small></span>
+          <span class="switch"><input type="checkbox" data-k="key_presses"><span></span></span></label>
+        <div class="setting wide"><label class="grow" for="background"><b>Background brightness</b><small>The map's picture behind the lanes. 0% is black.</small></label>
+          <input type="range" id="background" data-k="background" min="0" max="100"><output for="background"></output></div>
+        <div class="setting wide"><label class="grow" for="backgroundBlur"><b>Background blur</b><small>Softens the map's picture. 0% is sharp.</small></label>
+          <input type="range" id="backgroundBlur" data-k="background_blur" min="0" max="100"><output for="backgroundBlur"></output></div>
+        <div class="setting wide"><label class="grow" for="laneDarkness"><b>Lane darkness</b><small>How dark the lanes are. Lower lets the map's picture show through.</small></label>
+          <input type="range" id="laneDarkness" data-k="lane_darkness" min="0" max="100"><output for="laneDarkness"></output></div>
+        <div class="setting wide"><label class="grow" for="motionBlur"><b>Motion blur</b><small>Smears falling notes a little, so they look smoother. 0% is sharp.</small></label>
+          <input type="range" id="motionBlur" data-k="motion_blur" min="0" max="100"><output for="motionBlur"></output></div>
+      </div></details>
+    </div>
+  </section>
+
+  <section id="secMake">
+    <h2>3 · Make the video</h2>
+    <div id="options">
+      <div class="step">
+        <div class="stepTitle">Look at a moment</div>
+        <div class="bar"><input type="range" id="moment" class="grow" step="any" aria-label="Moment to show">
+          <span class="time" id="momentText">0:00 of 0:00</span></div>
+        <div id="shot"><img id="previewImg" alt="One moment of the video" hidden><span id="shotText" role="status"></span></div>
+      </div>
+      <div class="step">
+        <div class="stepTitle" id="amountTitle">How much of the play?</div>
+        <div class="makeAs" id="makeAmount" role="radiogroup" aria-labelledby="amountTitle">
+          <label><input type="radio" name="amount" value="whole" checked><span><b>The whole play</b><small id="wholeText"></small></span></label>
+          <label><input type="radio" name="amount" value="part"><span><b>Only a part</b><small>Good for a short clip of the best moment.</small></span></label>
+        </div>
+        <div id="partBox" hidden>
+          <div class="cut" id="cut" title="Drag the handles to choose the part. Drag the middle to move it.">
+            <canvas id="cutCanvas"></canvas>
+            <div class="dimL"></div><div class="dimR"></div>
+            <div class="sel" data-drag="move"></div>
+            <div class="handle" data-drag="a" tabindex="0" role="slider" aria-label="Start of the part"><span></span></div>
+            <div class="handle" data-drag="b" tabindex="0" role="slider" aria-label="End of the part"><span></span></div>
+            <div class="playhead" title="The moment chosen above"></div>
+          </div>
+          <div class="ticks" id="ticks"></div>
+          <div class="fields">
+            <div><label for="from">From</label><input type="text" id="from" class="mmss" autocomplete="off"></div>
+            <div><label for="to">To</label><input type="text" id="to" class="mmss" autocomplete="off"></div>
+            <button id="useMoment" title="Start at the moment chosen above">Use the moment above</button>
+            <span class="grow" id="partInfo" role="status"></span>
+          </div>
+        </div>
+        <label class="setting"><span class="grow"><b>Result screen</b><small>End with the score and grade, for 6 seconds.</small></span>
+          <span class="switch"><input type="checkbox" id="result"><span></span></span></label>
+      </div>
+      <div class="step">
+        <div class="stepTitle">Picture and sound</div>
+        <div class="fields">
+          <div><label for="height">Video size</label><select id="height" data-k="height">
+            <option value="1080">Full HD (1080p)</option><option value="1440">1440p</option><option value="2160">4K</option></select></div>
+          <div><label for="fps">Smoothness</label><select id="fps" data-k="fps">
+            <option value="60">60 frames a second</option><option value="120">120 frames a second</option></select></div>
+          <span class="hint grow">Also 1440p, 4K and 120 frames a second. Bigger files, and they take longer to make.</span>
+        </div>
+        <div class="setting wide" style="margin-top:12px"><label class="grow" for="songVolume"><b>Song volume</b><small>0% is silent.</small></label>
+          <input type="range" id="songVolume" data-k="song_volume" min="0" max="100"><output for="songVolume"></output></div>
+        <div class="setting wide" style="margin-top:12px"><label class="grow" for="hitVolume"><b>Hitsound volume</b><small>The sound of every key press. 0% leaves them out.</small></label>
+          <input type="range" id="hitVolume" data-k="hitsound_volume" min="0" max="100"><output for="hitVolume"></output></div>
+        <div class="setting wide" style="margin-top:12px"><label class="grow" for="missVolume"><b>Miss sound volume</b><small>The skin's sound when a combo above 20 is lost. 0% leaves it out.</small></label>
+          <input type="range" id="missVolume" data-k="miss_volume" min="0" max="100"><output for="missVolume"></output></div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="stepTitle">Make the video</div>
+      <div class="bar"><span class="hint grow" id="makeSummary"></span>
+        <button class="primary big" id="makeBtn">Make video</button></div>
+      <div class="msg" id="makeMsg" role="status"></div>
+      <div class="job" id="makePanel" hidden>
+        <div class="bar"><div class="grow"><b id="makeTitle"></b><div class="hint" id="makePath"></div></div>
+          <button class="danger" id="makeCancel">Cancel</button><button id="makeFolder">Open folder</button>
+          <button class="primary" id="makePlay">Play video</button></div>
+        <div class="progress" id="makeProg" role="progressbar" aria-label="Making the video"><div></div></div>
+        <div class="hint" id="makeNote" style="margin-top:8px"></div>
+      </div>
+    </div>
+  </section>
+</main>
+<dialog id="skinDlg" aria-labelledby="skinTitle"><h3 id="skinTitle"></h3>
+  <div class="hint" id="skinHint"></div>
+  <label for="skinFind">Find a skin</label><input type="text" id="skinFind">
+  <div class="tiles" id="skinTiles" role="listbox" aria-label="Skins"></div>
+  <div class="bar"><button id="skinCancel">Cancel</button><button class="primary" id="skinUse">Use this skin</button></div></dialog>
+<dialog id="stopDlg" aria-labelledby="stopTitle"><h3 id="stopTitle">Stop making the video?</h3>
+  <div>Nothing is saved: making it again starts from the beginning.</div>
+  <div class="bar"><button id="stopNo">Keep going</button><button class="primary" id="stopYes">Stop</button></div></dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const api = async (path, body) => {
+  const r = await fetch(path, body ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)} : {});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+};
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const fmt = n => Number(n).toLocaleString("en-US");
+const msg = (el, text, kind) => { el.textContent = text; el.className = "msg show " + kind; };
+const clearMsg = el => el.className = "msg";
+const clock = sec => { const s = Math.max(0, Math.round(sec)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+// typed minutes:seconds (or just seconds): null when empty, NaN when it isn't a time
+const parseClock = v => {
+  v = v.trim(); if (!v) return null;
+  const m = v.match(/^(\d+)(?::([0-5]?\d(?:\.\d+)?))?$/); if (!m) return NaN;
+  return m[2] === undefined ? +m[1] : +m[1] * 60 + +m[2];
+};
+const skinPic = (name, keys) => `/api/skin_picture?name=${encodeURIComponent(name)}&keys=${encodeURIComponent(keys)}`;
+const STILL = "/previews/preview.png";
+const SHOWN = 30;
+
+let replays = null, pick = null, info = null, skin = "";       // info: what /api/gameplay/info said about `pick`
+let choice = 0, shot = 0, waiting = null;                      // late answers for an older choice or picture are dropped
+let job = {}, timer = null, madeFile = "";
+let picking = true, openMap = "", want = false, soon = null, starting = false;   // want: the picture must be made again
+const running = () => job.state === "running";
+const busy = () => running() && (job.kind === "gameplay" || job.out === STILL);
+
+// ---- the look, remembered
+const USUAL = {note_speed: 30, hit_position: 460, note_size: 70, line_up: true, lane_cover: false, side_pictures: false, error_bar: true, score: true,
+               health: true, combo: true, stats: false, key_presses: false, background: 20, background_blur: 0, lane_darkness: 94, motion_blur: 20, height: 1080, fps: 60, song_volume: 100, hitsound_volume: 0, miss_volume: 100};
+const radios = document.querySelectorAll("[name=mode]"), inputs = document.querySelectorAll("#setup [data-k]");
+const videoInputs = document.querySelectorAll("#options [data-k]");
+const results = {whole: true, part: false};                    // the result screen: one choice for each amount
+const mode = () => $("[name=mode]:checked").value;
+const amount = () => $("[name=amount]:checked").value;
+const values = list => Object.fromEntries([...list].map(i => [i.dataset.k, i.type === "checkbox" ? i.checked : i.value]));
+const look = () => ({mode: mode(), ...values(inputs)});
+const settings = () => ({id: pick.id, skin, ...look(), ...values(videoInputs), result: $("#result").checked,
+                         part: amount() === "part" ? partNow() : null});
+const remember = () => localStorage.setItem("gameplayLook",
+  JSON.stringify({...look(), ...values(videoInputs), result_whole: results.whole, result_part: results.part}));
+// a missing or impossible value gets the usual one
+function showLook(v, list = inputs) {
+  for (const i of list) {
+    const usual = USUAL[i.dataset.k], is = v[i.dataset.k];
+    if (i.type === "checkbox") i.checked = typeof is === "boolean" ? is : usual;
+    else if (i.options) i.value = [...i.options].some(o => o.value === String(is)) ? is : usual;
+    else { const n = parseFloat(is); i.value = n >= +i.min && n <= +i.max ? n : usual; }
+  }
+}
+function showMode() {
+  $("#more").hidden = mode() === "original";
+  $("#moreText").textContent = `speed ${$("#noteSpeed").value}, hit position ${$("#hit").value}, note size ${$("#note").value}`;
+  for (const o of document.querySelectorAll("#setup output")) o.textContent = $("#" + o.htmlFor).value + "%";
+}
+function lookChanged() {
+  remember();
+  showMode();
+  stale();
+}
+
+// ---- how much of the play: times are seconds into it, in real time
+const long = () => info ? (info.last - info.first) / info.rate / 1000 : 0;
+const total = () => Math.ceil(long());                         // the length as shown, so typing it means "the end"
+const momentAt = () => (+$("#moment").value - info.first) / info.rate / 1000;
+let part = {from: 0, to: 0};                                   // where the handles are: the last From and To that made sense
+function partNow() {                                           // what From and To say, or null
+  const from = parseClock($("#from").value) ?? 0, to = parseClock($("#to").value) ?? long();
+  const end = Math.min(to, long());
+  return to <= total() && end - from >= 1 ? {from, to: end} : null;
+}
+// from the handles and buttons: whole seconds, inside the play, at least 1 second long
+function setPart(a, b) {
+  const len = long();
+  a = Math.max(0, Math.min(Math.round(a), Math.floor(len - 1)));
+  b = b > len - .5 ? len : Math.max(a + 1, Math.round(b));
+  $("#from").value = clock(a); $("#to").value = clock(b === len ? total() : b);
+  showChoices();
+}
+function showChoices() {
+  const isPart = amount() === "part", now = isPart && info ? partNow() : null, result = $("#result").checked;
+  if (now) part = now;
+  $("#partBox").hidden = !isPart;
+  $("#wholeText").textContent = "From the first note to the last" + (info ? `: ${clock(total())}.` : ".");
+  $("[name=amount][value=part]").disabled = !info || long() < 1;
+  videoInputs.forEach(i => { if (i.type === "range") i.nextElementSibling.textContent = i.value + "%"; });
+  const times = `${clock(part.from)} to ${clock(part.to === long() ? total() : part.to)}`;
+  if (isPart && info) {
+    const a = parseClock($("#from").value), b = parseClock($("#to").value);
+    $("#from").classList.toggle("bad", !now && !(a === null || a < long()));
+    $("#to").classList.toggle("bad", !now && !(b === null || b <= total() && !(b <= a)));
+    const secs = Math.round(part.to - part.from + (result ? 6 : 0));
+    $("#partInfo").textContent = now ? `${times}: about ${secs} second${secs === 1 ? "" : "s"} of video.`
+      : `Use minutes:seconds, like 1:05. The play is ${clock(total())} long, and "To" has to be after "From".`;
+    drawCut();
+  }
+  const size = {1080: "Full HD", 1440: "1440p", 2160: "4K"}[$("#height").value];
+  $("#makeSummary").textContent = `${isPart ? times : "The whole play"} ${+$("#songVolume").value ? "with" : "without"} the song`
+    + `${result ? ", then the result screen" : ""}, ${size}, ${$("#fps").value} frames a second. Saved in the videos folder.`;
+}
+// the cut bar: how busy the play is (taller = more notes), the chosen part and the moment above
+function drawCut() {
+  const cut = $("#cut"), cv = $("#cutCanvas"), len = long(), w = cut.clientWidth, h = cut.clientHeight, dpr = window.devicePixelRatio || 1;
+  cv.width = w * dpr; cv.height = h * dpr;
+  const g = cv.getContext("2d"), bw = w / info.bins.length;
+  g.scale(dpr, dpr);
+  g.fillStyle = "#8b7bff";
+  info.bins.forEach((v, i) => { const bh = Math.max(1, v * (h - 12)); g.fillRect(i * bw, h - 6 - bh, Math.max(1, bw - .5), bh); });
+  const step = len > 300 ? 60 : len > 120 ? 30 : 15, ticks = [];
+  for (let t = 0; t < len - step * .4; t += step) ticks.push(t);
+  $("#ticks").innerHTML = ticks.map(t => `<span style="left:${t / len * 100}%">${clock(t)}</span>`).join("")
+    + `<span style="left:100%">${clock(total())}</span>`;
+  const pa = part.from / len * 100, pb = part.to / len * 100;
+  cut.querySelector(".dimL").style.width = pa + "%"; cut.querySelector(".dimR").style.width = (100 - pb) + "%";
+  Object.assign(cut.querySelector(".sel").style, {left: pa + "%", width: (pb - pa) + "%"});
+  for (const [which, at, pc] of [["a", part.from, pa], ["b", part.to, pb]]) {
+    const handle = cut.querySelector(`[data-drag="${which}"]`);
+    handle.style.left = pc + "%";
+    handle.setAttribute("aria-valuemin", 0); handle.setAttribute("aria-valuemax", total());
+    handle.setAttribute("aria-valuenow", Math.round(at)); handle.setAttribute("aria-valuetext", clock(at));
+  }
+  cut.querySelector(".playhead").style.left = momentAt() / len * 100 + "%";
+}
+(function cutDrag() {
+  const cut = $("#cut");
+  let drag = null, grabAt = 0, start = null;
+  const secAt = e => { const r = cut.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * long(); };
+  const moveFrom = s => setPart(Math.min(s, part.to - 1), part.to), moveTo = s => setPart(part.from, Math.max(s, part.from + 1));
+  cut.addEventListener("pointerdown", e => {
+    const s = secAt(e);
+    start = {...part}; grabAt = s;
+    drag = e.target.closest("[data-drag]")?.dataset.drag;
+    if (!drag) { drag = Math.abs(s - part.from) < Math.abs(s - part.to) ? "a" : "b"; (drag === "a" ? moveFrom : moveTo)(s); }
+    cut.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  cut.addEventListener("pointermove", e => {
+    if (!drag) return;
+    const s = secAt(e);
+    if (drag === "a") moveFrom(s);
+    else if (drag === "b") moveTo(s);
+    else { const d = Math.max(-start.from, Math.min(long() - start.to, s - grabAt)); setPart(start.from + d, start.to + d); }
+  });
+  const stop = () => { drag = null; record(); };
+  cut.addEventListener("pointerup", stop); cut.addEventListener("pointercancel", stop);
+  cut.addEventListener("keydown", e => {
+    const which = e.target.dataset.drag;
+    const step = {ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10, Home: -1e9, End: 1e9}[e.key];
+    if (!which || !step) return;
+    e.preventDefault();
+    which === "a" ? moveFrom(part.from + step) : moveTo(part.to + step);
+    record();
+  });
+  window.addEventListener("resize", showChoices);
+})();
+$("#useMoment").onclick = () => { const a = Math.round(momentAt()); setPart(a, a + Math.round(part.to - part.from)); record(); };
+$("#from").oninput = $("#to").oninput = () => { clearMsg($("#makeMsg")); showChoices(); };
+document.querySelectorAll("[name=amount]").forEach(r => r.onchange = () => {
+  clearMsg($("#makeMsg"));
+  $("#result").checked = results[amount()];
+  // the first time: 30 seconds from the moment above
+  if (amount() === "part" && !$("#from").value && !$("#to").value) {
+    const a = Math.max(0, Math.min(momentAt(), long() - 30));
+    setPart(a, a + 30);
+  } else showChoices();
+});
+$("#result").onchange = () => { results[amount()] = $("#result").checked; remember(); clearMsg($("#makeMsg")); showChoices(); };
+videoInputs.forEach(i => i.oninput = () => { remember(); clearMsg($("#makeMsg")); showChoices(); });
+// the chosen part belongs to one replay: another one starts with its whole play
+function wholePlay() {
+  $("[name=amount][value=whole]").checked = true;
+  $("#from").value = $("#to").value = "";
+  $("#result").checked = results.whole;
+  showChoices();
+}
+{
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem("gameplayLook")) || {}; } catch {}
+  radios.forEach(r => r.checked = r.value === (saved.mode === "original" ? "original" : "setup"));
+  showLook(saved);
+  showLook(saved, videoInputs);
+  for (const k of ["whole", "part"]) if (typeof saved["result_" + k] === "boolean") results[k] = saved["result_" + k];
+  showMode();
+  wholePlay();
+}
+// a number counts when it's finished, not while it's typed
+[...radios, ...inputs].forEach(i => i[i.type === "number" ? "onchange" : "oninput"] = lookChanged);
+$("#toDefault").onclick = () => { showLook({}); lookChanged(); record(); };
+
+// ---- undo: the choices as they were before each change, for the replay that is open
+const NAMES = {mode: "Original or Setup", note_speed: "Note speed", hit_position: "Hit position", note_size: "Note size", line_up: "Fix receptors",
+  lane_cover: "Lane cover", side_pictures: "Side pictures", error_bar: "Hit-error bar", score: "Score and accuracy", health: "Health bar",
+  combo: "Combo and hit results", stats: "Live stats", key_presses: "Key presses per second", background: "Background brightness", background_blur: "Background blur", lane_darkness: "Lane darkness", motion_blur: "Motion blur", height: "Video size", fps: "Smoothness", song_volume: "Song volume",
+  hitsound_volume: "Hitsound volume", miss_volume: "Miss sound volume", whole: "Result screen", part: "Result screen", amount: "How much of the play",
+  from: "Part of the play", to: "Part of the play", skin: "Skin"};
+const choices = () => ({...look(), ...values(videoInputs), ...results, amount: amount(), from: $("#from").value, to: $("#to").value, skin});
+const differs = (a, b) => Object.keys(a).filter(k => a[k] !== b[k]);
+let past = {undo: [], redo: [], last: {}, keys: "", at: 0};
+function forget() { past = {undo: [], redo: [], last: choices(), keys: "", at: 0}; }
+function record() {
+  if (!info || amount() === "part" && !partNow()) return;       // a time that makes no sense is not worth going back to
+  const now = choices(), keys = differs(past.last, now).join();
+  if (!keys) return;
+  // holding an arrow key is one step
+  if (past.keys !== keys || Date.now() - past.at > 1000 || !past.undo.length) past.undo.push(past.last);
+  Object.assign(past, {last: now, keys, at: Date.now(), redo: []});
+  if (past.undo.length > 100) past.undo.shift();
+  if (!differs(past.undo.at(-1), now).length) past.undo.pop();
+  update();
+}
+function step(from, to) {
+  const then = info && past[from].pop();
+  if (!then) return;
+  const keys = differs(choices(), then), names = [...new Set(keys.map(k => NAMES[k]))];
+  past[to].push(past.last);
+  radios.forEach(r => r.checked = r.value === then.mode);
+  showLook(then); showLook(then, videoInputs);
+  for (const k of ["whole", "part"]) results[k] = then[k];
+  $(`[name=amount][value=${then.amount}]`).checked = true;
+  $("#from").value = then.from; $("#to").value = then.to;
+  $("#result").checked = results[then.amount];
+  skin = then.skin;
+  Object.assign(past, {last: choices(), keys: ""});
+  remember(); showMode(); showChoices(); renderSkin(); clearMsg($("#makeMsg"));
+  if (keys.some(k => k === "mode" || k === "skin" || [...inputs].some(i => i.dataset.k === k))) stale();
+  update();
+  const el = $("#toast");
+  el.textContent = `${from === "undo" ? "Undone" : "Done again"}: ${names.length > 2 ? "several settings" : names.join(", ")}`;
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.textContent = "", 4000);
+}
+$("#undo").onclick = () => step("undo", "redo");
+$("#redo").onclick = () => step("redo", "undo");
+// every box, slider and finished text in the page; the cut bar, the skin window and "Back to default" call record() themselves
+$("main").addEventListener("change", record);
+// Ctrl+Z is undo; Ctrl+X (as well as Ctrl+Y and Ctrl+Shift+Z) is redo. In a text that is being typed they keep their usual meaning.
+let typed = "";
+for (const on of ["focusin", "change"]) document.addEventListener(on, e => typed = e.target.value);
+document.addEventListener("keydown", e => {
+  const k = e.key.toLowerCase(), el = e.target;
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || !"zxy".includes(k) || document.querySelector("dialog[open]")) return;
+  if (["text", "number"].includes(el.type) && (el.value !== typed || k === "x" && String(getSelection()))) return;
+  e.preventDefault();
+  k === "z" && !e.shiftKey ? step("undo", "redo") : step("redo", "undo");
+});
+
+// the picture on screen no longer shows what is chosen: make it again once the changes stop
+function stale() {
+  shot++;
+  want = true;
+  clearMsg($("#makeMsg"));
+  clearTimeout(soon);
+  soon = setTimeout(showMoment, 300);
+  update();
+}
+
+function update() {
+  const ready = !!info, off = (el, is) => { el.classList.toggle("off", is); el.inert = is; };
+  off($("#secSkin"), !ready);
+  // the progress box must stay usable after the page is reloaded, before a replay is chosen
+  off($("#secMake"), !ready && $("#makePanel").hidden);
+  off($("#options"), !ready);
+  const video = running() && job.kind === "gameplay";
+  $("#makeBtn").disabled = !ready || !skin || video || starting;
+  $("#previewImg").classList.toggle("old", want || waiting !== null);
+  if (want || waiting !== null) $("#shotText").textContent = !skin ? "" : video && waiting === null ? "The picture comes back when the video is done" : "Making the picture…";
+  $("#undo").disabled = !ready || !past.undo.length; $("#redo").disabled = !ready || !past.redo.length;
+  $("#picker").hidden = !picking;
+  $("#picked").hidden = picking;
+}
+
+// ---- 1: the replay
+const modsText = m => [m.replace("MR", "") && "+" + m.replace("MR", ""), m.includes("MR") && "Mirror"].filter(Boolean).join(" · ");
+const mapText = r => `${r.artist} - ${r.title}`;
+const playText = r => [r.player || "no name", modsText(r.mods), `${fmt(r.score)}`, `${r.accuracy.toFixed(2)}%`].filter(Boolean).join(" · ");
+const day = r => r.set_at ? new Date(r.set_at).toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"}) : "";
+const plays = n => `${fmt(n)} ${n === 1 ? "replay" : "replays"}`;
+function renderList() {
+  if (!replays) { $("#maps").innerHTML = '<div class="empty">Reading the replays in your osu! folder…</div>'; return; }
+  const words = $("#find").value.toLowerCase().split(/\s+/).filter(Boolean);
+  const usable = replays.filter(r => !r.problem), maps = new Map();
+  for (const r of usable) {
+    const text = `${r.player} ${r.artist} ${r.title} ${r.version}`.toLowerCase(), md5 = r.map;
+    if (words.every(w => text.includes(w))) maps.set(md5, [...maps.get(md5) || [], r]);
+  }
+  $("#maps").innerHTML = [...maps].slice(0, SHOWN).map(([md5, list]) => {
+    const r = list[0], open = md5 === openMap;
+    return `<button type="button" class="map" data-map="${esc(md5)}" aria-expanded="${open}">
+      <span><span class="t">${esc(mapText(r))}</span><span class="v">${esc(r.version)}</span></span>
+      <span class="v right">${plays(list.length)}</span></button>`
+      + (open ? `<div class="plays">${list.sort((a, b) => b.score - a.score).map(p => `<button type="button" class="map${pick && p.play === pick.play ? " sel" : ""}" data-id="${esc(p.id)}">
+      <span>${esc(p.player || "no name")} <span class="v" style="display:inline">${esc([modsText(p.mods), day(p)].filter(Boolean).join(" · "))}</span></span>
+      <span class="v right">${fmt(p.score)} · ${p.accuracy.toFixed(2)}%</span></button>`).join("")}</div>` : "");
+  }).join("") || `<div class="empty">${usable.length ? "Nothing matches that" : "No osu!mania replays found"}</div>`;
+  const more = maps.size - SHOWN, hidden = replays.length - usable.length;
+  $("#moreMaps").textContent = [more > 0 && `${fmt(more)} more ${more === 1 ? "map" : "maps"}: search to find them.`,
+    hidden > 0 && `${plays(hidden)} not shown, mostly because the map isn't in your osu!.`].filter(Boolean).join(" ");
+}
+$("#find").oninput = renderList;
+$("#maps").onclick = e => {
+  const row = e.target.closest("button.map");
+  if (!row) return;
+  if (row.dataset.id) return pickReplay(replays.find(r => r.id === row.dataset.id));
+  const at = row.dataset.map, top = $("#maps").scrollTop;
+  openMap = openMap === at ? "" : at;
+  renderList();                                                 // the list was redrawn under the keyboard
+  $("#maps").scrollTop = top;
+  $(`#maps [data-map="${at}"]`).focus({preventScroll: true});
+};
+$("#pickOther").onclick = () => { picking = true; update(); $("#maps .sel")?.scrollIntoView({block: "nearest"}); $("#find").focus(); };
+async function loadReplays() {
+  try { replays = await api("/api/replays"); } catch (e) { replays = []; msg($("#mapMsg"), e.message, "err"); }
+  renderList();
+}
+
+async function pickReplay(r) {
+  picking = false;
+  if (pick && pick.id === r.id && info) return update();
+  const n = ++choice;
+  pick = r; info = null; skin = "";
+  openMap = r.map;
+  $("#pickedMap").textContent = `${mapText(r)} [${r.version}]`;
+  $("#pickedPlay").textContent = playText(r);
+  $("#previewImg").hidden = true;
+  wholePlay();
+  clearMsg($("#mapMsg")); stale(); renderList(); renderSkin(); update();
+  $("#pickOther").focus();
+  try {
+    const res = await api("/api/gameplay/info", {id: r.id});
+    if (n !== choice) return;
+    info = res; skin = res.skin;
+    Object.assign($("#moment"), {min: res.first, max: res.last});
+    $("#moment").value = res.first + (res.last - res.first) / 4;
+    momentText(); showChoices(); forget(); stale();
+  } catch (e) {
+    if (n !== choice) return;
+    pick = null; picking = true; renderList();
+    msg($("#mapMsg"), e.message, "err");
+  }
+  renderSkin(); update();
+}
+
+$("#addReplay").onclick = () => {
+  const f = document.createElement("input"); f.type = "file"; f.accept = ".osr";
+  f.onchange = async () => {
+    const file = f.files[0], m = $("#mapMsg");
+    if (!file) return;
+    clearMsg(m);
+    if (file.size > 30e6) return msg(m, "That file is too big (30 MB max).", "err");
+    try {
+      const data = await new Promise((ok, no) => { const rd = new FileReader(); rd.onload = () => ok(rd.result.split(",")[1]); rd.onerror = no; rd.readAsDataURL(file); });
+      const res = await api("/api/replay/add", {name: file.name, data});
+      await loadReplays();
+      const r = replays.find(x => x.play === res.play);
+      if (!r) return msg(m, "Added, but it can't be listed.", "warn");
+      $("#find").value = "";
+      if (r.problem) { renderList(); return msg(m, `Added, but it can't be used: ${r.problem}.`, "warn"); }
+      pickReplay(r);
+    } catch (e) { msg(m, e.message, "err"); }
+  };
+  f.click();
+};
+
+// ---- 2: the skin
+function renderSkin() {
+  $("#skinName").textContent = !pick ? "Choose a replay first" : !info ? "Reading the replay…" : skin || `None of your skins has ${info.keys}K notes`;
+  const box = $("#skinPic");
+  box.innerHTML = '<div class="noPic"></div>';
+  if (!info || !skin) return;
+  const img = new Image();
+  img.alt = "";
+  img.onload = () => { if (img.dataset.skin === skin) box.replaceChildren(img); };
+  img.dataset.skin = skin;
+  img.src = skinPic(skin, info.keys);
+}
+$("#skinBtn").onclick = () => chooseSkin(info.keys);
+function chooseSkin(keys) {
+  const dlg = $("#skinDlg"), grid = $("#skinTiles"), find = $("#skinFind"), n = choice;
+  let sel = skin, seen = null;
+  const tiles = () => [...grid.querySelectorAll(".tile")].filter(t => !t.hidden);
+  const choose = t => { sel = t.dataset.name; grid.querySelectorAll(".tile").forEach(x => { x.setAttribute("aria-selected", x === t); x.tabIndex = x === t ? 0 : -1; }); };
+  const use = () => { if (sel && n === choice && sel !== skin) { skin = sel; stale(); renderSkin(); record(); } dlg.close(); };
+  $("#skinTitle").textContent = "Choose a skin";
+  $("#skinHint").textContent = "Looking at your skins…";
+  grid.textContent = ""; find.value = "";
+  dlg.onclose = () => seen?.disconnect();
+  // a click outside the window (on its backdrop) closes it
+  dlg.onclick = e => { const b = dlg.getBoundingClientRect(); if (e.target === dlg && (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)) dlg.close(); };
+  $("#skinCancel").onclick = () => dlg.close();
+  $("#skinUse").onclick = use;
+  find.oninput = () => {
+    const words = find.value.toLowerCase().split(/\s+/).filter(Boolean);
+    grid.querySelectorAll(".tile").forEach(t => t.hidden = !words.every(w => t.dataset.name.toLowerCase().includes(w)));
+    const list = tiles();
+    if (list.length) choose(list.find(t => t.dataset.name === sel) || list[0]);
+  };
+  find.onkeydown = e => {
+    if (e.key === "ArrowDown") { e.preventDefault(); (tiles().find(t => t.tabIndex === 0) || tiles()[0])?.focus(); }
+    else if (e.key === "Enter") { e.preventDefault(); if (tiles().length) use(); }
+  };
+  grid.onkeydown = e => {
+    const list = tiles(), at = list.indexOf(document.activeElement);
+    if (at < 0) return;
+    const across = list.filter(t => t.offsetTop === list[0].offsetTop).length;
+    const step = {ArrowRight: 1, ArrowLeft: -1, ArrowDown: across, ArrowUp: -across, Home: -at, End: list.length - 1 - at}[e.key];
+    if (e.key === "Enter") { e.preventDefault(); choose(list[at]); return use(); }
+    if (step === undefined) return;
+    e.preventDefault();
+    const to = list[Math.max(0, Math.min(list.length - 1, at + step))];
+    choose(to); to.focus(); to.scrollIntoView({block: "nearest"});
+  };
+  dlg.showModal(); find.focus();
+  api("/api/skins?keys=" + encodeURIComponent(keys)).then(res => {
+    if (n !== choice || !dlg.open) return;
+    const list = res.skins.filter(s => s.notes);
+    $("#skinHint").textContent = `Your ${list.length} skins for ${keys}K maps.`;
+    seen = new IntersectionObserver(found => found.forEach(f => {
+      if (!f.isIntersecting) return;
+      seen.unobserve(f.target);
+      const img = f.target.querySelector("img");
+      img.onerror = () => { const d = document.createElement("div"); d.className = "noPic"; d.title = "No picture for this skin"; img.replaceWith(d); };
+      img.src = skinPic(f.target.dataset.name, keys);
+    }), {root: grid, rootMargin: "100px"});
+    grid.textContent = "";
+    for (const sk of list) {
+      const t = document.createElement("button"), img = document.createElement("img"), name = document.createElement("span");
+      t.type = "button"; t.className = "tile"; t.dataset.name = sk.name; t.setAttribute("role", "option"); t.title = sk.name;
+      img.alt = ""; name.textContent = sk.name; t.append(img, name);
+      t.onclick = () => choose(t); t.ondblclick = () => { choose(t); use(); };
+      grid.append(t); seen.observe(t);
+    }
+    const first = tiles().find(t => t.dataset.name === sel) || tiles()[0];
+    if (first) { choose(first); first.scrollIntoView({block: "nearest"}); }
+  }).catch(e => $("#skinHint").textContent = e.message);
+}
+
+// ---- 3: one moment, then the video
+function momentText() {
+  const text = `${clock(momentAt())} of ${clock(total())}`;
+  $("#momentText").textContent = text;
+  $("#moment").setAttribute("aria-valuetext", text);
+}
+$("#moment").oninput = () => { momentText(); showChoices(); stale(); };
+async function showMoment() {
+  if (!want || !info || !skin || waiting !== null) return;      // poll comes back here when the current picture is done
+  if (running() || starting) return poll();                     // after the job that is running now
+  want = false;
+  const n = waiting = shot;
+  update();
+  try { await api("/api/gameplay/preview", {...settings(), at: +$("#moment").value}); }
+  catch (e) { waiting = null; if (n === shot) noPicture(e.message); return; }
+  poll();
+}
+function noPicture(why) { $("#previewImg").hidden = true; update(); $("#shotText").textContent = why; }
+$("#makeBtn").onclick = async () => {
+  clearMsg($("#makeMsg"));
+  if (amount() === "part" && !partNow()) return msg($("#makeMsg"), "Check the From and To times.", "err");
+  starting = true; update();
+  try {
+    // the picture takes a second or two; one job at a time
+    while (waiting !== null) { await new Promise(ok => setTimeout(ok, 200)); }
+    await api("/api/gameplay/make", settings());
+  } catch (e) { msg($("#makeMsg"), e.message, "err"); }
+  starting = false;
+  await poll();
+};
+$("#makeCancel").onclick = () => $("#stopDlg").showModal();
+$("#stopNo").onclick = () => $("#stopDlg").close();
+$("#stopYes").onclick = async () => {
+  $("#stopDlg").close();
+  // it may have finished while the question was open, and another job started
+  await poll();
+  if (job.kind === "gameplay" && running()) {
+    try { await api("/api/cancel", {}); poll(); } catch (e) { msg($("#makeMsg"), e.message, "err"); }
+  }
+};
+$("#makeFolder").onclick = () => api("/api/reveal", {file: madeFile}).catch(e => msg($("#makeMsg"), e.message, "err"));
+$("#makePlay").onclick = () => api("/api/play", {file: madeFile}).catch(e => msg($("#makeMsg"), e.message, "err"));
+
+// progress, ready and failed of the video
+function showMake(j) {
+  const run = j.state === "running", started = j.frames > 0, done = j.state === "done";
+  madeFile = j.out;
+  $("#makePanel").hidden = false;
+  $("#makeTitle").textContent = run ? (started ? `Making the video: ${Math.floor(j.progress * 100)}%` : "Starting…")
+    : done ? "Your video is ready" : j.state === "cancelled" ? "Stopped" : "The video couldn't be made";
+  $("#makeTitle").className = done ? "ok" : j.state === "failed" ? "bad" : "";
+  $("#makePath").textContent = run ? j.label : done ? j.out : j.state === "failed" ? j.error : "Nothing was saved.";
+  $("#makeCancel").hidden = !run;
+  $("#makeFolder").hidden = $("#makePlay").hidden = !done;
+  $("#makeProg").hidden = !run;
+  $("#makeProg").setAttribute("aria-valuenow", Math.floor(j.progress * 100));
+  $("#makeProg div").style.width = (j.progress * 100).toFixed(1) + "%";
+  const left = j.eta == null ? "" : j.eta < 1 ? "Finishing the file. " : j.eta >= 90 ? `About ${Math.round(j.eta / 60)} minutes left. ` : `About ${j.eta} second${j.eta === 1 ? "" : "s"} left. `;
+  $("#makeNote").textContent = run ? (started ? left + "You can keep using this page." : "Loading the replay and the skin…") : "";
+}
+
+async function poll() {
+  clearTimeout(timer);
+  try { job = await api("/api/job"); } catch { timer = setTimeout(poll, 2000); return; }
+  if (job.kind === "gameplay") showMake(job);
+  if (job.kind === "preview" && job.out === STILL && !running() && waiting !== null) {
+    const now = waiting === shot;
+    waiting = null;
+    if (now && job.state === "done") {
+      const img = $("#previewImg"); img.src = STILL + "?t=" + Date.now(); img.hidden = false; $("#shotText").textContent = "";
+    } else if (now) noPicture(job.error || "The picture couldn't be made.");
+  }
+  update();
+  if (running() && (busy() || want)) timer = setTimeout(poll, job.kind === "gameplay" ? 700 : 250);
+  else if (want && !starting) showMoment();
+}
+
+renderList(); update();
+poll();
+loadReplays();
+</script>
+</body>
+</html>
